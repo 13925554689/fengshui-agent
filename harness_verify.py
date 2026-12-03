@@ -177,6 +177,9 @@ files = [
     r"D:\命理AI模型\config.py",
     r"D:\命理AI模型\knowledge\fengshui.md",
     r"D:\命理AI模型\knowledge\yangzhai.md",
+    # 古籍检索管线
+    r"D:\命理AI模型\knowledge\classics\ziping\渊海子平-明-杨淙-维基文库.txt",
+    r"D:\命理AI模型\knowledge\classics\liuren\大六壬心镜-唐-徐道符.txt",
 ]
 for f in files:
     assert os.path.exists(f), f"missing: {f}"
@@ -194,13 +197,36 @@ for n in ast.walk(core_ast):
 assert 'fengshui_compute' in imports, "core.py 缺少 fengshui_compute 导入"
 print("  ✓ core.py → fengshui_compute 导入链正确")
 
+# ── HAR-07: 古籍检索管线 ──
+print("\n━ HAR-07: 子平/六壬古籍检索管线")
+# 提示词宣告 35 种古籍
+with open(r"D:\命理AI模型\core.py", encoding="utf-8") as f:
+    sp = ast.parse(f.read()).body
+prompt = next(n.value.value for n in sp if isinstance(n, ast.Assign)
+              and any(getattr(t, "id", "") == "SYSTEM_PROMPT" for t in n.targets))
+for kw in ["ziping", "liuren", "渊海子平", "滴天髓", "神峰通考", "六壬大全", "35种"]:
+    assert kw in prompt, f"SYSTEM_PROMPT 缺古籍宣告: {kw}"
+print("  ✓ SYSTEM_PROMPT 宣告子平/六壬古籍")
+
+# search_knowledge 实搜命中（简体查询繁体文本 → 变体回退路径）
+from core import tool_search_knowledge
+r = tool_search_knowledge("正官格")  # 仅古籍有此词
+assert "ziping" in r and "神峰通考" in r, f"BAD: 子平命中失败: {r[:120]}"
+r = tool_search_knowledge("涉害")    # 仅六壬有此词
+assert "liuren" in r, f"BAD: 六壬命中失败: {r[:120]}"
+# read_knowledge_file 跨子目录读取
+from core import tool_read_knowledge
+assert "轩辕黄帝" in tool_read_knowledge("大六壬心镜-唐-徐道符.txt")
+print("  ✓ search_knowledge 命中 ziping/liuren + read 跨子目录")
+
 # ── 总结 ──
 print(f"\n{'='*50}")
-print(f"HARNESS VERIFICATION: {6 if BAZI_OK else 5}/6 模块")
+print(f"HARNESS VERIFICATION: {7 if BAZI_OK else 6}/7 模块")
 print("  HAR-01 fengshui_compute ✓")
 print(f"  HAR-02 compute (lunar-python) {'✓' if BAZI_OK else '⚠ 跳过(lunar-python未安装)'}")
 print("  HAR-03 飞星布局 ✓")
 print("  HAR-04 个人方位 ✓")
 print("  HAR-05 边界case ✓")
 print("  HAR-06 模块结构 ✓")
+print("  HAR-07 古籍检索管线 ✓")
 print("STATUS: PASSED")

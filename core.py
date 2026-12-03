@@ -197,10 +197,10 @@ def tool_read_knowledge(filename):
     safe_name = os.path.basename(filename)  # 防路径遍历
     filepath = KNOWLEDGE_DIR / safe_name
     if not filepath.exists():
-        # 知识文件不存在时扫子目录（classics/ 等）
-        for p in KNOWLEDGE_DIR.rglob(safe_name):
-            filepath = p
-            break
+        # 知识文件不存在时扫子目录（classics/ 等）；同名文件按最深路径取（子目录专稿优先于根目录同名）  # ponytail: max() 取rglob唯一解，重名歧义出现再改交互式选择
+        matches = list(KNOWLEDGE_DIR.rglob(safe_name))
+        if matches:
+            filepath = max(matches, key=lambda p: len(p.parts))
     if filepath.exists():
         return filepath.read_text(encoding="utf-8")
     return f"(文件不存在: {safe_name})"
